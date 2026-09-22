@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layouts/master :: headelement}"></head>
+
+<body class="sb-nav-fixed">
+<nav th:replace="~{layouts/master :: navelement}"></nav>
+
+<style>
+.report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+@media(max-width:768px){ .report-grid{ grid-template-columns:1fr; } }
+
+.report-card {
+  background: #fff; border-radius: 18px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.07);
+  overflow: hidden; border: 1.5px solid #e2e8f0;
+  transition: transform .2s, box-shadow .2s;
+}
+.report-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.1); }
+
+.report-card-header {
+  padding: 20px 24px 16px;
+  display: flex; align-items: center; gap: 14px;
+}
+.report-card-icon {
+  width: 52px; height: 52px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; flex-shrink: 0;
+}
+.icon-amber  { background: rgba(245,166,35,0.12); }
+.icon-violet { background: rgba(124,58,237,0.12); }
+.icon-green  { background: rgba(5,150,105,0.1);   }
+.icon-blue   { background: rgba(59,130,246,0.1);  }
+
+.report-card-title { font-size: 1rem; font-weight: 800; color: #1e293b; margin-bottom: 3px; }
+.report-card-sub   { font-size: 0.8rem; color: #94a3b8; }
+
+.report-card-body { padding: 0 24px 24px; }
+
+.btn-download {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 12px; border-radius: 10px;
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  color: #f5a623; font-size: 0.88rem; font-weight: 700;
+  text-decoration: none; border: none; cursor: pointer;
+  transition: transform .15s, box-shadow .2s; margin-bottom: 10px;
+}
+.btn-download:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(15,23,42,0.2); color: #f5a623; }
+
+.btn-email {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 11px; border-radius: 10px;
+  background: transparent; border: 2px solid #e2e8f0;
+  color: #475569; font-size: 0.88rem; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.btn-email:hover { border-color: #7c3aed; color: #7c3aed; background: rgba(124,58,237,0.04); }
+
+/* Category selector card */
+.cat-report-card { background: #fff; border-radius: 18px; box-shadow: 0 4px 20px rgba(0,0,0,0.07); padding: 28px; border: 1.5px solid #e2e8f0; }
+.cat-report-title { font-size: 1.05rem; font-weight: 800; color: #1e293b; margin-bottom: 6px; }
+.cat-report-sub   { font-size: 0.82rem; color: #94a3b8; margin-bottom: 20px; }
+
+.cat-select {
+  width: 100%; padding: 12px 16px; border-radius: 10px;
+  border: 2px solid #e2e8f0; font-size: 0.9rem; color: #1e293b;
+  outline: none; transition: border-color .2s; margin-bottom: 14px;
+  appearance: none; background: #f8fafc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2394a3b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+.cat-select:focus { border-color: #7c3aed; }
+
+.cat-btn-row { display: flex; gap: 10px; }
+.cat-btn-row .btn-download { margin-bottom: 0; }
+.cat-btn-row .btn-email    { margin-bottom: 0; }
+
+/* Alert */
+.page-alert {
+  padding: 13px 18px; border-radius: 12px;
+  font-size: 0.88rem; font-weight: 500;
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 20px;
+}
+.alert-success { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
+.alert-error   { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
+</style>
+
+<div id="layoutSidenav">
+  <div th:replace="~{layouts/master :: sidebarelement}"></div>
+  <div id="layoutSidenav_content">
+    <main>
+      <div class="container-fluid px-4">
+
+        <ol class="breadcrumb mt-4 mb-3">
+          <li class="breadcrumb-item"><a th:href="@{/dashboard}">Dashboard</a></li>
+          <li class="breadcrumb-item active">Reports</li>
+        </ol>
+
+        <!-- Page header -->
+        <div class="d-flex align-items-center justify-content-between mb-4">
+          <div>
+            <h2 class="fw-800 mb-1" style="font-size:1.4rem;font-weight:800;color:#1e293b;">📊 Reports</h2>
+            <p class="text-muted mb-0" style="font-size:0.85rem;">Download or email your transaction reports as PDF</p>
+          </div>
+        </div>
+
+        <!-- Alerts -->
+        <div th:if="${success}" class="page-alert alert-success">
+          ✅ <span th:text="${success}"></span>
+        </div>
+        <div th:if="${error}" class="page-alert alert-error">
+          ⚠️ <span th:text="${error}"></span>
+        </div>
+
+        <!-- Top cards: Full report -->
+        <div class="report-grid">
+
+          <!-- Full Report - Download -->
+          <div class="report-card">
+            <div class="report-card-header">
+              <div class="report-card-icon icon-amber">📄</div>
+              <div>
+                <div class="report-card-title">Full Transaction Report</div>
+                <div class="report-card-sub">All transactions — income &amp; expenses</div>
+              </div>
+            </div>
+            <div class="report-card-body">
+              <a th:href="@{/reports/download/full}" class="btn-download">
+                ⬇️ Download PDF
+              </a>
+              <form th:action="@{/reports/email/full}" method="post">
+                <button type="submit" class="btn-email">
+                  📧 Send to my email
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Info card -->
+          <div class="report-card" style="background:linear-gradient(135deg,#0f172a,#1e293b);border-color:#334155;">
+            <div class="report-card-header">
+              <div class="report-card-icon" style="background:rgba(245,166,35,0.15);">💡</div>
+              <div>
+                <div class="report-card-title" style="color:#fff;">What's in the PDF?</div>
+                <div class="report-card-sub" style="color:rgba(255,255,255,0.4);">Your report includes</div>
+              </div>
+            </div>
+            <div class="report-card-body">
+              <ul style="list-style:none;padding:0;margin:0;">
+                <li style="color:rgba(255,255,255,0.7);font-size:0.84rem;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;gap:8px;">
+                  <span style="color:#f5a623;">✓</span> Income &amp; expense summary cards
+                </li>
+                <li style="color:rgba(255,255,255,0.7);font-size:0.84rem;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;gap:8px;">
+                  <span style="color:#f5a623;">✓</span> Category-wise breakdown &amp; percentages
+                </li>
+                <li style="color:rgba(255,255,255,0.7);font-size:0.84rem;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;gap:8px;">
+                  <span style="color:#f5a623;">✓</span> Full transaction table with dates
+                </li>
+                <li style="color:rgba(255,255,255,0.7);font-size:0.84rem;padding:6px 0;display:flex;gap:8px;">
+                  <span style="color:#f5a623;">✓</span> Net balance &amp; page-numbered layout
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category-wise Report -->
+        <div class="cat-report-card">
+          <div class="cat-report-title">📂 Category-wise Report</div>
+          <p class="cat-report-sub">Select a category to generate a focused PDF of just those transactions.</p>
+
+          <!-- Download by category -->
+          <form th:action="@{/reports/download/category}" method="get"
+                style="margin-bottom:16px;">
+            <label style="font-size:0.75rem;font-weight:700;color:#64748b;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:8px;">
+              Select Category
+            </label>
+            <select name="category" class="cat-select" required>
+              <option value="" disabled selected>Choose a category...</option>
+              <option th:each="cat : ${categories}"
+                      th:value="${cat.name}"
+                      th:text="${cat.name}">Category</option>
+            </select>
+            <div class="cat-btn-row">
+              <button type="submit" class="btn-download">⬇️ Download PDF</button>
+            </div>
+          </form>
+
+          <!-- Email by category -->
+          <form th:action="@{/reports/email/category}" method="post">
+            <label style="font-size:0.75rem;font-weight:700;color:#64748b;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:8px;">
+              Or Email a Category Report
+            </label>
+            <select name="category" class="cat-select" required>
+              <option value="" disabled selected>Choose a category...</option>
+              <option th:each="cat : ${categories}"
+                      th:value="${cat.name}"
+                      th:text="${cat.name}">Category</option>
+            </select>
+            <div class="cat-btn-row">
+              <button type="submit" class="btn-email" style="width:100%;">📧 Send to my email</button>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </main>
+    <footer th:replace="~{layouts/master :: footerelement}"></footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns="http://www.w3.org/1999/html">
+<head th:replace="~{layouts/master :: headelement}">
+
+</head>
+<body class="sb-nav-fixed">
+<nav th:replace="~{layouts/master :: navelement}"></nav>
+
+<div id="layoutSidenav">
+  <div th:replace="~{layouts/master :: sidebarelement}"></div>
+  <div id="layoutSidenav_content">
+    <main>
+      <div class="container-fluid px-4">
+        <h1 class="mt-4">Create New Transaction</h1>
+        <ol class="breadcrumb mb-4">
+          <li class="breadcrumb-item"><a href="/transactions">Transactions</a></li>
+          <li class="breadcrumb-item active">Create New Transaction</li>
+        </ol>
+        <div class="card mb-4">
+          <div class="card-body">
+            <div class="col-sm-8">
+              <form th:action="@{/transactions/add}" th:object="${transaction}" method="post">
+                <!-- Amount Field -->
+                <div class="form-group mb-3">
+                  <label for="amount">Amount</label>
+                  <input type="number" id="amount" th:field="*{amount}" class="form-control"  />
+                  <div th:if="${#fields.hasErrors('amount')}" th:errors="*{amount}" class="text-danger"></div>
+                </div>
+
+                <!-- Date Field -->
+                <div class="form-group mb-3">
+                  <label for="date">Date</label>
+                  <input type="text" id="datePicker" class="form-control" placeholder="Select date..." readonly
+                         style="background:#fff;cursor:pointer;" />
+                  <input type="hidden" id="date" th:field="*{date}" />
+                  <div th:if="${#fields.hasErrors('date')}" th:errors="*{date}" class="text-danger"></div>
+                </div>
+
+                <!-- Description Field -->
+                <div class="form-group mb-3">
+                  <label for="description">Description</label>
+                  <input type="text" id="description" th:field="*{description}" class="form-control"   />
+                  <div th:if="${#fields.hasErrors('description')}" th:errors="*{description}" class="text-danger"></div>
+                </div>
+
+                <!-- Transaction Type Field -->
+                <div class="form-group mb-3">
+                  <label for="transactionType">Transaction Type</label>
+                  <select id="transactionType" th:field="*{transactionType}" class="form-control" >
+                    <option th:value="INCOME">Income</option>
+                    <option th:value="EXPENSE">Expense</option>
+                  </select>
+                  <div th:if="${#fields.hasErrors('transactionType')}" th:errors="*{transactionType}" class="text-danger"></div>
+                </div>
+
+                <!-- Category Field -->
+                <div class="form-group mb-3">
+                  <label for="category">Category</label>
+                  <select id="category" th:field="*{category}" class="form-control" required>
+                    <option th:each="category : ${categories}"
+                            th:value="${category.id}"
+                            th:text="${category.name}">Select Category</option>
+                  </select>
+                  <div th:if="${#fields.hasErrors('category')}" th:errors="*{category}" class="text-danger"></div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-primary">Add Transaction</button>
+
+                <button type="button" id="voiceBtn" onclick="startVoice()"
+                        style="background:#7c3aed; color:white; border:none; padding:10px 14px; border-radius:8px; margin-left:10px;">
+                  🎤 Start Speaking
+                </button>
+              </form>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </main>
+    <footer th:replace="~{layouts/master :: footerelement}"></footer>
+  </div>
+</div>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+<script src="/js/scripts.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+  var today = new Date();
+  var hiddenDate = document.getElementById('date');
+  window.fp = flatpickr('#datePicker', {
+    maxDate: today,
+    defaultDate: hiddenDate.value ? hiddenDate.value : today,
+    dateFormat: 'd-m-Y',          // display format
+    altInput: false,
+    disableMobile: false,
+    onChange: function(selectedDates, dateStr, instance) {
+      // Store in YYYY-MM-DD for Spring
+      if (selectedDates.length > 0) {
+        var d = selectedDates[0];
+        var yyyy = d.getFullYear();
+        var mm   = String(d.getMonth() + 1).padStart(2, '0');
+        var dd   = String(d.getDate()).padStart(2, '0');
+        hiddenDate.value = yyyy + '-' + mm + '-' + dd;
+      }
+    }
+  });
+  // Set initial display if edit mode has existing value
+  if (hiddenDate.value) {
+    fp.setDate(hiddenDate.value, true);
+    var parts = hiddenDate.value.split('-');
+    document.getElementById('datePicker').value = parts[2] + '-' + parts[1] + '-' + parts[0];
+  }
+</script>
+<script>
+  function startVoice() {
+
+      var recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+      recognition.lang = "en-IN";
+
+      var btn = document.getElementById("voiceBtn");
+
+      // 🎤 START LISTENING UI
+      btn.innerText = "🎙 Listening...";
+      btn.style.background = "red";
+
+      recognition.start();
+
+      recognition.onresult = function(event) {
+
+          var text = event.results[0][0].transcript.toLowerCase();
+          console.log("You said:", text);
+
+          // =====================
+          // 1. AMOUNT
+          // =====================
+          var amountMatch = text.match(/\d+/);
+          if (amountMatch) {
+              document.getElementById("amount").value = amountMatch[0];
+          }
+
+          // =====================
+          // 2. TYPE (Income / Expense)
+          // =====================
+          if (text.includes("received") || text.includes("got") || text.includes("salary")) {
+              document.getElementById("transactionType").value = "INCOME";
+          } else {
+              document.getElementById("transactionType").value = "EXPENSE";
+          }
+
+          // =====================
+          //// =====================
+// // =====================
+// =====================
+// =====================
+// 3. DATE FROM VOICE (FINAL)
+// =====================
+var today = new Date();
+var date = today; // default = today
+
+// detect "6 april", "10 march", etc.
+var months = {
+  january:0, february:1, march:2, april:3, may:4, june:5,
+  july:6, august:7, september:8, october:9, november:10, december:11
+};
+
+var match = text.match(/(\d{1,2})\s*(january|february|march|april|may|june|july|august|september|october|november|december)/);
+
+if (match) {
+    var day = parseInt(match[1]);
+    var month = months[match[2]];
+    var year = today.getFullYear();
+    date = new Date(year, month, day);
+}
+
+// format for backend
+var yyyy = date.getFullYear();
+var mm = String(date.getMonth() + 1).padStart(2, '0');
+var dd = String(date.getDate()).padStart(2, '0');
+
+// SET HIDDEN FIELD (MOST IMPORTANT)
+document.getElementById("date").value = yyyy + "-" + mm + "-" + dd;
+          // =====================
+          // 4. CATEGORY AUTO SELECT
+          // =====================
+          var categorySelect = document.getElementById("category");
+          var categories = categorySelect.options;
+
+          for (var i = 0; i < categories.length; i++) {
+              var catText = categories[i].text.toLowerCase();
+
+              if (text.includes(catText)) {
+                  categorySelect.value = categories[i].value;
+                  break;
+              }
+          }
+
+          // =====================
+          // 5. CLEAN DESCRIPTION
+          // =====================
+          var desc = text;
+
+          desc = desc.replace(/\d+/g, "")
+                     .replace("spent", "")
+                     .replace("spend", "")
+                     .replace("on", "")
+                     .replace("today", "")
+                     .replace("yesterday", "")
+                     .replace(/\b\d{1,2}(st|nd|rd|th)?\b/g, "")
+                     .replace("january", "")
+                     .replace("february", "")
+                     .replace("march", "")
+                     .replace("april", "")
+                     .replace("may", "")
+                     .replace("june", "")
+                     .replace("july", "")
+                     .replace("august", "")
+                     .replace("september", "")
+                     .replace("october", "")
+                     .replace("november", "")
+                     .replace("december", "");
+
+          document.getElementById("description").value = desc.trim();
+
+          // ✅ DONE UI
+          btn.innerText = "✅ Done";
+          btn.style.background = "green";
+      };
+
+      // ❌ ERROR UI
+      recognition.onerror = function() {
+          btn.innerText = "❌ Try Again";
+          btn.style.background = "gray";
+      };
+  }
+</script>
+</body>
+</html>

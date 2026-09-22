@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Verify OTP — Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --card: #111;
+      --border: rgba(255,255,255,0.08);
+      --amber: #f5a623;
+      --amber-dark: #e8920f;
+      --text: #fff;
+      --muted: rgba(255,255,255,0.4);
+      --danger: #f87171;
+      --success: #4ade80;
+      --radius: 18px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(245,166,35,0.15), transparent 60%);
+    }
+
+    .otp-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 48px 44px;
+      width: min(460px, 100%);
+      box-shadow: 0 40px 100px rgba(0,0,0,0.5);
+      text-align: center;
+    }
+
+    .logo {
+      width: 56px; height: 56px; border-radius: 16px;
+      background: linear-gradient(135deg, var(--amber), var(--amber-dark));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; font-weight: 900; color: #fff;
+      margin: 0 auto 24px;
+      box-shadow: 0 12px 32px rgba(245,166,35,0.3);
+    }
+
+    .otp-icon {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: rgba(245,166,35,0.1);
+      border: 2px solid rgba(245,166,35,0.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; margin: 0 auto 24px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245,166,35,0.3); }
+      50% { box-shadow: 0 0 0 12px rgba(245,166,35,0); }
+    }
+
+    h1 {
+      font-size: 1.6rem; font-weight: 800; color: var(--text);
+      letter-spacing: -0.5px; margin-bottom: 10px;
+    }
+    .sub {
+      font-size: 0.88rem; color: var(--muted); line-height: 1.6;
+      margin-bottom: 32px;
+    }
+    .sub strong { color: var(--amber); font-weight: 600; }
+
+    /* Alert */
+    .alert {
+      padding: 12px 16px; border-radius: 12px;
+      font-size: 0.84rem; font-weight: 500;
+      margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
+    }
+    .alert-error { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25); color: var(--danger); }
+    .alert-success { background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.25); color: var(--success); }
+
+    /* OTP Input boxes */
+    .otp-inputs {
+      display: flex; gap: 10px; justify-content: center;
+      margin-bottom: 28px;
+    }
+    .otp-box {
+      width: 52px; height: 60px;
+      background: rgba(255,255,255,0.04);
+      border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      font-size: 1.6rem; font-weight: 800;
+      color: var(--text); text-align: center;
+      outline: none; font-family: 'Inter', monospace;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      caret-color: var(--amber);
+    }
+    .otp-box:focus {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 4px rgba(245,166,35,0.15);
+      background: rgba(245,166,35,0.05);
+    }
+    .otp-box.filled {
+      border-color: rgba(245,166,35,0.4);
+      background: rgba(245,166,35,0.06);
+    }
+    .otp-box.error-box { border-color: var(--danger) !important; }
+
+    /* Hidden input for form */
+    #otpHidden { display: none; }
+
+    /* Submit btn */
+    .btn-verify {
+      width: 100%; padding: 15px;
+      background: linear-gradient(135deg, var(--amber), var(--amber-dark));
+      color: #000; font-size: 1rem; font-weight: 800;
+      border: none; border-radius: 12px; cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s;
+      margin-bottom: 20px;
+      letter-spacing: 0.3px;
+    }
+    .btn-verify:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(245,166,35,0.35);
+    }
+    .btn-verify:active { transform: scale(0.99); }
+    .btn-verify:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Timer + Resend */
+    .resend-row {
+      font-size: 0.84rem; color: var(--muted);
+    }
+    .resend-row span#timer { color: var(--amber); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .btn-resend {
+      background: none; border: none; color: var(--amber);
+      font-size: 0.84rem; font-weight: 700; cursor: pointer;
+      text-decoration: underline; padding: 0;
+      display: none;
+    }
+    .btn-resend:hover { color: var(--amber-dark); }
+
+    /* Back link */
+    .back-link {
+      display: block; margin-top: 24px;
+      font-size: 0.82rem; color: rgba(255,255,255,0.2);
+      text-decoration: none; transition: color 0.15s;
+    }
+    .back-link:hover { color: rgba(255,255,255,0.5); }
+
+    /* Progress bar */
+    .progress-bar {
+      height: 3px; background: rgba(255,255,255,0.06);
+      border-radius: 99px; overflow: hidden; margin-bottom: 32px;
+    }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--amber), var(--amber-dark));
+      border-radius: 99px;
+      transition: width 1s linear;
+    }
+  </style>
+</head>
+<body>
+
+<div class="otp-card">
+  <div class="logo">₹</div>
+  <div class="otp-icon">📧</div>
+  <h1>Check your email</h1>
+  <p class="sub">
+    We sent a <strong>6-digit OTP</strong> to<br>
+    <strong th:text="${maskedEmail}">you@example.com</strong><br>
+    Enter it below to sign in.
+  </p>
+
+  <!-- Progress bar (shrinks over 5 minutes) -->
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill" style="width:100%"></div>
+  </div>
+
+  <!-- Alerts -->
+  <div th:if="${error}" class="alert alert-error">
+    ⚠️ <span th:text="${error}"></span>
+  </div>
+  <div th:if="${param.resent}" class="alert alert-success">
+    ✅ A new OTP has been sent to your email.
+  </div>
+
+  <!-- OTP Form -->
+  <form th:action="@{/verify-otp}" method="post" id="otpForm">
+    <div class="otp-inputs" id="otpInputs">
+      <input class="otp-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off" id="b0">
+      <input class="otp-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off" id="b1">
+      <input class="otp-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off" id="b2">
+      <input class="otp-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off" id="b3">
+      <input class="otp-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off" id="b4">
+      <input class="otp-box" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off" id="b5">
+    </div>
+    <input type="hidden" name="otp" id="otpHidden">
+    <button type="submit" class="btn-verify" id="verifyBtn" disabled>Verify OTP</button>
+  </form>
+
+  <!-- Resend -->
+  <div class="resend-row">
+    Didn't receive it? Resend in <span id="timer">5:00</span>
+    <form th:action="@{/resend-otp}" method="post" style="display:inline;">
+      <button type="submit" class="btn-resend" id="resendBtn">Resend OTP</button>
+    </form>
+  </div>
+
+  <a href="/login" class="back-link">← Back to login</a>
+</div>
+
+<script>
+  // ── OTP box logic ──
+  var boxes = Array.from(document.querySelectorAll('.otp-box'));
+  var verifyBtn = document.getElementById('verifyBtn');
+  var otpHidden = document.getElementById('otpHidden');
+
+  function getOtp() { return boxes.map(b => b.value).join(''); }
+
+  function updateBtn() {
+    var otp = getOtp();
+    verifyBtn.disabled = otp.length < 6;
+    otpHidden.value = otp;
+    boxes.forEach(function(b) {
+      b.classList.toggle('filled', b.value !== '');
+      b.classList.remove('error-box');
+    });
+  }
+
+  boxes.forEach(function(box, i) {
+    box.addEventListener('input', function(e) {
+      var val = this.value.replace(/\D/g, '');
+      // Handle paste of full OTP
+      if (val.length > 1) {
+        val.split('').forEach(function(ch, idx) {
+          if (boxes[idx]) boxes[idx].value = ch;
+        });
+        boxes[Math.min(5, val.length - 1)].focus();
+        updateBtn();
+        return;
+      }
+      this.value = val;
+      updateBtn();
+      if (val && i < 5) boxes[i + 1].focus();
+    });
+
+    box.addEventListener('keydown', function(e) {
+      if (e.key === 'Backspace' && !this.value && i > 0) {
+        boxes[i - 1].focus();
+        boxes[i - 1].value = '';
+        updateBtn();
+      }
+      if (e.key === 'ArrowLeft' && i > 0) boxes[i - 1].focus();
+      if (e.key === 'ArrowRight' && i < 5) boxes[i + 1].focus();
+    });
+
+    box.addEventListener('paste', function(e) {
+      e.preventDefault();
+      var pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
+      pasted.split('').forEach(function(ch, idx) {
+        if (boxes[idx]) boxes[idx].value = ch;
+      });
+      boxes[Math.min(5, pasted.length - 1)].focus();
+      updateBtn();
+    });
+  });
+
+  // Auto-focus first box
+  boxes[0].focus();
+
+  // If there was an error, shake the boxes
+  if (document.querySelector('.alert-error')) {
+    boxes.forEach(function(b) { b.classList.add('error-box'); b.value = ''; });
+    boxes[0].focus();
+    updateBtn();
+  }
+
+  // ── Form submit ──
+  document.getElementById('otpForm').addEventListener('submit', function() {
+    otpHidden.value = getOtp();
+    verifyBtn.disabled = true;
+    verifyBtn.textContent = 'Verifying…';
+  });
+
+  // ── Countdown timer (5 minutes = 300s) ──
+  var TOTAL = 300;
+  var remaining = TOTAL;
+  var timerEl = document.getElementById('timer');
+  var resendBtn = document.getElementById('resendBtn');
+  var progressFill = document.getElementById('progressFill');
+
+  function formatTime(s) {
+    var m = Math.floor(s / 60);
+    var sec = s % 60;
+    return m + ':' + (sec < 10 ? '0' : '') + sec;
+  }
+
+  var countdown = setInterval(function() {
+    remaining--;
+    timerEl.textContent = formatTime(remaining);
+    progressFill.style.width = ((remaining / TOTAL) * 100) + '%';
+
+    if (remaining <= 0) {
+      clearInterval(countdown);
+      timerEl.style.display = 'none';
+      resendBtn.style.display = 'inline';
+      document.querySelector('.resend-row').innerHTML =
+        'OTP expired. <form action="/resend-otp" method="post" style="display:inline;"><button type="submit" class="btn-resend" style="display:inline;">Resend OTP</button></form>';
+      progressFill.style.width = '0%';
+      progressFill.style.background = '#f87171';
+    }
+  }, 1000);
+</script>
+</body>
+</html>

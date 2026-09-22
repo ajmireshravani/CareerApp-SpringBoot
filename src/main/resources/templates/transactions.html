@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.w3.org/1999/xhtml">
+<head th:replace="~{layouts/master :: headelement}"></head>
+
+<!-- Flatpickr calendar -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/airbnb.css">
+
+<style>
+:root {
+  --accent-violet: #7c3aed;
+  --card-radius: 16px;
+  --shadow-soft: 0 4px 24px rgba(0,0,0,0.08);
+}
+
+/* ── Filter Card ── */
+.filter-card {
+  border-radius: var(--card-radius);
+  border: none;
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+.filter-card .card-header-custom {
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  color: #fff;
+  padding: 14px 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: .95rem;
+}
+.filter-card .card-body { padding: 22px; background: #fff; }
+
+/* ── Date Range Picker ── */
+.date-picker-group { position: relative; }
+.date-picker-group .form-control {
+  border-radius: 10px;
+  border: 2px solid #e5e7eb;
+  padding-left: 38px;
+  font-size: .88rem;
+  transition: border-color .2s;
+  cursor: pointer;
+}
+.date-picker-group .form-control:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,.1); }
+.date-picker-group .cal-icon {
+  position: absolute;
+  left: 11px; top: 50%; transform: translateY(-50%);
+  color: #7c3aed; font-size: .85rem; pointer-events: none;
+}
+
+/* Date range visual connector */
+.date-range-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.date-range-row .range-sep {
+  color: #9ca3af;
+  font-size: .85rem;
+  padding-bottom: 10px;
+  flex-shrink: 0;
+}
+
+/* Calendar mini widget */
+#calendarWidget {
+  position: fixed;
+  bottom: 100px;
+  right: 28px;
+  z-index: 1049;
+}
+#calendarToggleBtn {
+  width: 50px; height: 50px; border-radius: 50%;
+  background: linear-gradient(135deg, #0891b2, #0e7490);
+  border: none; color: #fff; font-size: 1.15rem; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(8,145,178,0.4);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .2s;
+}
+#calendarToggleBtn:hover { transform: scale(1.1); }
+
+#calendarPanel {
+  display: none;
+  position: absolute;
+  bottom: 58px; right: 0;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.18);
+  overflow: hidden;
+  animation: slideUp .2s ease;
+  min-width: 320px;
+}
+@keyframes slideUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+
+.mini-cal-header {
+  background: linear-gradient(135deg, #0891b2, #0e7490);
+  color: #fff;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.mini-cal-header h6 { margin: 0; font-weight: 700; font-size: .95rem; }
+.mini-cal-nav { display: flex; gap: 6px; }
+.mini-cal-nav button { background: rgba(255,255,255,0.2); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: .85rem; transition: background .15s; }
+.mini-cal-nav button:hover { background: rgba(255,255,255,0.35); }
+
+.mini-cal-body { padding: 14px 18px 18px; }
+.mini-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.mini-cal-day-label { text-align: center; font-size: .7rem; font-weight: 700; color: #9ca3af; padding: 4px 0 6px; text-transform: uppercase; }
+.mini-cal-day {
+  text-align: center; padding: 4px 2px 2px; font-size: .78rem;
+  cursor: pointer; border-radius: 8px;
+  transition: background .1s, color .1s; color: #374151;
+  position: relative; line-height: 1.2;
+}
+.mini-cal-day:hover { background: #f3f0ff; color: #7c3aed; }
+.mini-cal-day.today { background: #7c3aed; color: #fff; font-weight: 700; }
+.mini-cal-day.today .cal-amt { color: rgba(255,255,255,0.85); }
+.mini-cal-day.has-expense { background: #fef9ee; }
+.mini-cal-day.has-expense:hover { background: #fef0cc; }
+.mini-cal-day.other-month { color: #d1d5db; pointer-events: none; }
+.mini-cal-day.empty { cursor: default; pointer-events: none; }
+.cal-day-num { display: block; font-weight: 600; font-size: .8rem; }
+.cal-amt {
+  display: block; font-size: .58rem; font-weight: 700;
+  color: #e11d48; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; max-width: 100%;
+  line-height: 1.1;
+}
+
+.mini-cal-today-row {
+  text-align: center;
+  font-size: .78rem;
+  color: #6b7280;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f3f4f6;
+}
+
+/* Day Expense Popup */
+#calDayPopup {
+  position: fixed;
+  z-index: 2000;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.2);
+  width: 280px;
+  display: none;
+  overflow: hidden;
+  animation: popupIn .18s ease;
+}
+@keyframes popupIn { from { opacity:0; transform:scale(0.95) translateY(6px); } to { opacity:1; transform:none; } }
+#calDayPopup .popup-header {
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  color: #fff; padding: 12px 16px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+#calDayPopup .popup-header h6 { margin: 0; font-weight: 700; font-size: .9rem; }
+#calDayPopup .popup-close {
+  background: rgba(255,255,255,0.2); border: none; color: #fff;
+  width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+  font-size: .75rem; display: flex; align-items: center; justify-content: center;
+}
+#calDayPopup .popup-body { padding: 12px 16px; max-height: 220px; overflow-y: auto; }
+#calDayPopup .popup-item {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: .83rem;
+}
+#calDayPopup .popup-item:last-child { border-bottom: none; }
+#calDayPopup .popup-item .pi-desc { color: #374151; font-weight: 500; max-width: 170px; }
+#calDayPopup .popup-item .pi-amt { color: #e11d48; font-weight: 700; white-space: nowrap; }
+#calDayPopup .popup-total {
+  display: flex; justify-content: space-between;
+  padding: 10px 16px; background: #fef2f2;
+  font-size: .84rem; font-weight: 700; color: #991b1b;
+  border-top: 1px solid #fecaca;
+}
+#calDayPopup .popup-empty {
+  text-align: center; color: #9ca3af; font-size: .82rem; padding: 16px 0;
+}
+
+/* ── Calculator Widget ── */
+#calcWidget2 {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: 1050;
+}
+#calcToggleBtn2 {
+  width: 58px; height: 58px; border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  border: none; color: #fff; font-size: 1.35rem; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(124,58,237,0.45);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .2s, box-shadow .2s;
+}
+#calcToggleBtn2:hover { transform: scale(1.1); }
+
+#calcPanel2 {
+  display: none;
+  position: absolute;
+  bottom: 68px; right: 0; width: 280px;
+  background: #1e1b2e;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.4);
+  overflow: hidden;
+  animation: calcSlide .2s ease;
+}
+@keyframes calcSlide { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+
+#calcDisplay2 { background: #13102a; padding: 18px 18px 10px; text-align: right; }
+#calcExpr2 { color: #a78bfa; font-size: .78rem; min-height: 18px; font-family: 'Courier New', monospace; opacity: .8; }
+#calcResult2 { color: #fff; font-size: 2rem; font-weight: 700; font-family: 'Courier New', monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.calc-grid2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: #13102a; padding: 0 0 10px; }
+.calc-btn2 { background: #2d2848; border: none; color: #e2e8f0; padding: 14px 0; font-size: .95rem; font-weight: 600; cursor: pointer; transition: background .15s; font-family: inherit; }
+.calc-btn2:hover { background: #3d3560; }
+.calc-btn2:active { background: #4c4278; }
+.calc-btn2.op { color: #a78bfa; }
+.calc-btn2.eq { background: #7c3aed; color: #fff; }
+.calc-btn2.eq:hover { background: #6d28d9; }
+.calc-btn2.clr { color: #f87171; }
+.calc-btn2.zero { grid-column: span 2; }
+
+/* ── Table ── */
+.transactions-table-card {
+  border-radius: var(--card-radius);
+  border: none;
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+.transactions-table-card .card-body { padding: 22px; }
+table#datatablesSimple thead th { background: #f8fafc; font-weight: 700; font-size: .82rem; text-transform: uppercase; letter-spacing: .5px; color: #6b7280; border-bottom: 2px solid #e5e7eb; }
+table#datatablesSimple tbody tr:hover { background: #faf5ff; }
+table#datatablesSimple td { font-size: .88rem; vertical-align: middle; }
+
+/* Filter buttons */
+.btn-filter { background: #7c3aed; border: none; border-radius: 10px; color: #fff; font-weight: 600; padding: 8px 20px; }
+.btn-filter:hover { background: #6d28d9; color: #fff; }
+.btn-reset { background: #f3f4f6; border: none; border-radius: 10px; color: #374151; font-weight: 600; padding: 8px 20px; }
+.btn-reset:hover { background: #e5e7eb; }
+
+.section-title { font-size: 1rem; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1.1rem; padding-left: 4px; border-left: 3px solid #7c3aed; }
+
+/* amount filter select */
+.amount-filter-group { display: flex; gap: 0; }
+.amount-filter-group select.form-select { border-radius: 10px 0 0 10px; border: 2px solid #e5e7eb; border-right: none; width: 70px; flex-shrink: 0; font-size: .88rem; }
+.amount-filter-group input.form-control { border-radius: 0 10px 10px 0; border: 2px solid #e5e7eb; font-size: .88rem; }
+.amount-filter-group select:focus, .amount-filter-group input:focus { border-color: #7c3aed; box-shadow: none; z-index: 1; }
+</style>
+
+<body class="sb-nav-fixed">
+<nav th:replace="~{layouts/master :: navelement}"></nav>
+<div id="layoutSidenav">
+  <div th:replace="~{layouts/master :: sidebarelement}"></div>
+  <div id="layoutSidenav_content">
+    <main>
+      <div class="container-fluid px-4">
+        <h1 class="mt-4">Transactions</h1>
+        <ol class="breadcrumb mb-4">
+          <li class="breadcrumb-item"><a href="/transactions">Transactions</a></li>
+          <li class="breadcrumb-item active">Transactions List</li>
+        </ol>
+
+        <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+          <i class="fas fa-check-circle me-2"></i><span th:text="${successMessage}"></span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- FILTER CARD -->
+        <div class="filter-card mb-4">
+          <div class="card-header-custom">
+            <i class="fas fa-filter"></i>
+            <span>Filter Transactions</span>
+          </div>
+          <div class="card-body">
+            <form th:action="@{/transactions}" method="get">
+              <div class="row g-3 align-items-end">
+
+                <!-- Description -->
+                <div class="col-md-3">
+                  <label for="description" class="form-label small fw-semibold text-muted mb-1">Description</label>
+                  <input type="text" class="form-control" style="border-radius:10px;border:2px solid #e5e7eb;" id="description" name="description" th:value="${description}" placeholder="Search description...">
+                </div>
+
+                <!-- Amount Filter -->
+                <div class="col-md-3">
+                  <label class="form-label small fw-semibold text-muted mb-1">Amount</label>
+                  <div class="amount-filter-group">
+                    <select class="form-select" id="amountFilter" name="amountFilter">
+                      <option value="=" th:selected="${amountFilter == '='}">=</option>
+                      <option value="&lt;=" th:selected="${amountFilter == '&lt;='}">&#x2264;</option>
+                      <option value=">=" th:selected="${amountFilter == '>='}">&#x2265;</option>
+                    </select>
+                    <input type="number" class="form-control" id="amount" name="amount" th:value="${amount}" placeholder="Amount">
+                  </div>
+                </div>
+
+                <!-- Date Range -->
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold text-muted mb-1">Date Range</label>
+                  <div class="date-range-row">
+                    <div class="date-picker-group flex-grow-1">
+                      <i class="fas fa-calendar-alt cal-icon"></i>
+                      <input type="text" class="form-control flatpickr-date" id="startDate" name="startDate" th:value="${startDate}" placeholder="Start date" readonly>
+                    </div>
+                    <div class="range-sep">&#x2192;</div>
+                    <div class="date-picker-group flex-grow-1">
+                      <i class="fas fa-calendar-alt cal-icon"></i>
+                      <input type="text" class="form-control flatpickr-date" id="endDate" name="endDate" th:value="${endDate}" placeholder="End date" readonly>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Buttons -->
+                <div class="col-md-2 d-flex gap-2">
+                  <button type="submit" class="btn btn-filter flex-grow-1">
+                    <i class="fas fa-search me-1"></i>Filter
+                  </button>
+                  <a th:href="@{/transactions}" class="btn btn-reset">
+                    <i class="fas fa-redo"></i>
+                  </a>
+                </div>
+
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- TABLE CARD -->
+        <div class="transactions-table-card mb-4">
+          <div class="card-body">
+            <div class="section-title">All Transactions</div>
+            <table class="table table-bordered" id="datatablesSimple">
+              <thead>
+              <tr>
+                <th>ID</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Category</th>
+                <th>Actions</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr th:each="transaction : ${transactions.content}">
+                <td th:text="${transaction.id}">1</td>
+                <td th:text="${transaction.description}">Sample Description</td>
+                <td>
+                  <span th:text="${transaction.amount}"
+                        th:classappend="${transaction.transactionType == 'EXPENSE'} ? 'text-danger fw-semibold' : 'text-success fw-semibold'">
+                  </span>
+                </td>
+                <td th:text="${transaction.date}">2023-11-01</td>
+                <td>
+                  <span class="badge"
+                        th:text="${transaction.transactionType}"
+                        th:classappend="${transaction.transactionType == 'EXPENSE'} ? 'bg-danger' : 'bg-success'">
+                  </span>
+                </td>
+                <td th:text="${transaction.category.name}"></td>
+                <td>
+                  <a href="javascript:void(0)" class="btn btn-info btn-sm view-transaction" th:data-id="${transaction.id}">
+                    <i class="fas fa-eye me-1"></i>View
+                  </a>
+                  <a th:href="@{'/transactions/edit/' + ${transaction.id}}" class="btn btn-warning btn-sm">
+                    <i class="fas fa-edit me-1"></i>Edit
+                  </a>
+                  <a th:href="@{'/transactions/delete/' + ${transaction.id}}" class="btn btn-danger btn-sm"
+                     onclick="return confirm('Are you sure you want to delete this transaction?');">
+                    <i class="fas fa-trash me-1"></i>Delete
+                  </a>
+                </td>
+              </tr>
+              </tbody>
+            </table>
+
+            <!-- Pagination -->
+            <nav aria-label="Page navigation">
+              <ul class="pagination">
+                <li class="page-item" th:classappend="${transactions.first} ? 'disabled'">
+                  <a class="page-link" th:href="@{'/transactions?page=' + (${transactions.number - 1}) + '&size=' + ${transactions.size}}">&laquo;</a>
+                </li>
+                <li class="page-item" th:each="i : ${#numbers.sequence(0, transactions.totalPages - 1)}" th:classappend="${i == transactions.number} ? 'active'">
+                  <a class="page-link" th:href="@{'/transactions?page=' + ${i} + '&size=' + ${transactions.size}}" th:text="${i + 1}">1</a>
+                </li>
+                <li class="page-item" th:classappend="${transactions.last} ? 'disabled'">
+                  <a class="page-link" th:href="@{'/transactions?page=' + (${transactions.number + 1}) + '&size=' + ${transactions.size}}">&raquo;</a>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </div>
+
+      </div>
+    </main>
+    <footer th:replace="~{layouts/master :: footerelement}"></footer>
+
+    <!-- Transaction View Modal -->
+    <div class="modal fade" id="transactionModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius:16px;border:none;overflow:hidden;">
+          <div class="modal-header" style="background:linear-gradient(135deg,#1e293b,#334155);color:#fff;border:none;">
+            <h5 class="modal-title"><i class="fas fa-receipt me-2"></i>Transaction Details</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-6"><div class="p-3 rounded-3 bg-light"><div class="text-muted small mb-1">ID</div><div class="fw-bold" id="transactionId"></div></div></div>
+              <div class="col-6"><div class="p-3 rounded-3 bg-light"><div class="text-muted small mb-1">Date</div><div class="fw-bold" id="transactionDate"></div></div></div>
+              <div class="col-12"><div class="p-3 rounded-3 bg-light"><div class="text-muted small mb-1">Description</div><div class="fw-bold" id="transactionDescription"></div></div></div>
+              <div class="col-6"><div class="p-3 rounded-3 bg-light"><div class="text-muted small mb-1">Amount</div><div class="fw-bold fs-5" id="transactionAmount"></div></div></div>
+              <div class="col-6"><div class="p-3 rounded-3 bg-light"><div class="text-muted small mb-1">Type</div><div class="fw-bold" id="transactionType"></div></div></div>
+            </div>
+          </div>
+          <div class="modal-footer" style="border:none;padding: 12px 24px 20px;">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- DAY EXPENSE POPUP -->
+<div id="calDayPopup">
+  <div class="popup-header">
+    <h6 id="calPopupTitle">Date</h6>
+    <button class="popup-close" onclick="closeDayPopup()">✕</button>
+  </div>
+  <div class="popup-body" id="calPopupBody"></div>
+  <div class="popup-total" id="calPopupTotal" style="display:none;">
+    <span>Total Spent</span>
+    <span id="calPopupTotalAmt">₹0</span>
+  </div>
+</div>
+
+<!-- MINI CALENDAR FAB -->
+<div id="calendarWidget">
+  <div id="calendarPanel">
+    <div class="mini-cal-header">
+      <h6 id="calMonthYear">Month Year</h6>
+      <div class="mini-cal-nav">
+        <button onclick="calNav(-1)">&#x2039;</button>
+        <button onclick="calNav(1)">&#x203A;</button>
+      </div>
+    </div>
+    <div class="mini-cal-body">
+      <div class="mini-cal-grid" id="calDayLabels"></div>
+      <div class="mini-cal-grid" id="calDays"></div>
+      <div class="mini-cal-today-row" id="calTodayLabel"></div>
+    </div>
+  </div>
+  <button id="calendarToggleBtn" onclick="toggleCalendar()" title="Calendar">
+    <i class="fas fa-calendar-alt"></i>
+  </button>
+</div>
+
+<!-- FLOATING CALCULATOR -->
+<div id="calcWidget2">
+  <div id="calcPanel2">
+    <div id="calcDisplay2">
+      <div id="calcExpr2"></div>
+      <div id="calcResult2">0</div>
+    </div>
+    <div class="calc-grid2">
+      <button class="calc-btn2 clr" onclick="c2Clear()">AC</button>
+      <button class="calc-btn2 op" onclick="c2Sign()">+/-</button>
+      <button class="calc-btn2 op" onclick="c2Percent()">%</button>
+      <button class="calc-btn2 op" onclick="c2Op('/')">&#xF7;</button>
+      <button class="calc-btn2" onclick="c2Num('7')">7</button>
+      <button class="calc-btn2" onclick="c2Num('8')">8</button>
+      <button class="calc-btn2" onclick="c2Num('9')">9</button>
+      <button class="calc-btn2 op" onclick="c2Op('*')">&#xD7;</button>
+      <button class="calc-btn2" onclick="c2Num('4')">4</button>
+      <button class="calc-btn2" onclick="c2Num('5')">5</button>
+      <button class="calc-btn2" onclick="c2Num('6')">6</button>
+      <button class="calc-btn2 op" onclick="c2Op('-')">&#x2212;</button>
+      <button class="calc-btn2" onclick="c2Num('1')">1</button>
+      <button class="calc-btn2" onclick="c2Num('2')">2</button>
+      <button class="calc-btn2" onclick="c2Num('3')">3</button>
+      <button class="calc-btn2 op" onclick="c2Op('+')">+</button>
+      <button class="calc-btn2 zero" onclick="c2Num('0')">0</button>
+      <button class="calc-btn2" onclick="c2Dot()">.</button>
+      <button class="calc-btn2 eq" onclick="c2Equals()">=</button>
+    </div>
+  </div>
+  <button id="calcToggleBtn2" onclick="toggleCalc2()" title="Calculator">
+    <i class="fas fa-calculator"></i>
+  </button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+<script src="js/scripts.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script>
+// ── Flatpickr Date Pickers ──
+document.addEventListener('DOMContentLoaded', function() {
+  flatpickr('.flatpickr-date', {
+    dateFormat: 'Y-m-d',
+    allowInput: false,
+    disableMobile: true,
+    theme: 'airbnb',
+    onReady: function(sel, str, fp) {
+      fp.calendarContainer.style.borderRadius = '14px';
+    }
+  });
+});
+
+// ── Mini Calendar with Expense Data ──
+var calCurrentDate = new Date();
+var calExpenseMap = {}; // { 'YYYY-MM-DD': [{description, amount}, ...] }
+
+function toggleCalendar() {
+  var p = document.getElementById('calendarPanel');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+  if (p.style.display === 'block') {
+    loadCalendarExpenses();
+  }
+}
+
+function calNav(dir) {
+  calCurrentDate.setMonth(calCurrentDate.getMonth() + dir);
+  loadCalendarExpenses();
+}
+
+function loadCalendarExpenses() {
+  var year  = calCurrentDate.getFullYear();
+  var month = calCurrentDate.getMonth();
+  var start = year + '-' + String(month + 1).padStart(2,'0') + '-01';
+  var lastDay = new Date(year, month + 1, 0).getDate();
+  var end   = year + '-' + String(month + 1).padStart(2,'0') + '-' + lastDay;
+
+  // Fetch transaction details for this month from existing endpoint
+  $.get('/expenses-by-category-details', function(data) {
+    calExpenseMap = {};
+    Object.keys(data || {}).forEach(function(cat) {
+      (data[cat] || []).forEach(function(tx) {
+        if (tx.date) {
+          var d = tx.date.substring(0, 10);
+          if (d >= start && d <= end) {
+            if (!calExpenseMap[d]) calExpenseMap[d] = [];
+            calExpenseMap[d].push({ description: tx.description || cat, amount: Number(tx.amount || 0) });
+          }
+        }
+      });
+    });
+    renderCalendar();
+  }).fail(function() {
+    calExpenseMap = {};
+    renderCalendar();
+  });
+}
+
+function renderCalendar() {
+  var now   = new Date();
+  var year  = calCurrentDate.getFullYear();
+  var month = calCurrentDate.getMonth();
+  var monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('calMonthYear').textContent = monthNames[month] + ' ' + year;
+
+  var dayLabels = document.getElementById('calDayLabels');
+  var days = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+  dayLabels.innerHTML = days.map(function(d) { return '<div class="mini-cal-day-label">' + d + '</div>'; }).join('');
+
+  var firstDay    = new Date(year, month, 1).getDay();
+  var daysInMonth = new Date(year, month + 1, 0).getDate();
+  var html = '';
+
+  for (var i = 0; i < firstDay; i++) html += '<div class="mini-cal-day empty"></div>';
+
+  for (var d = 1; d <= daysInMonth; d++) {
+    var isToday = (d === now.getDate() && month === now.getMonth() && year === now.getFullYear());
+    var dateKey = year + '-' + String(month + 1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    var txList  = calExpenseMap[dateKey] || [];
+    var total   = txList.reduce(function(s, t) { return s + t.amount; }, 0);
+    var hasExp  = txList.length > 0;
+
+    var amtHtml = hasExp
+      ? '<span class="cal-amt">₹' + (total >= 1000 ? (total/1000).toFixed(1)+'k' : total.toFixed(0)) + '</span>'
+      : '<span class="cal-amt">&nbsp;</span>';
+
+    html += '<div class="mini-cal-day' +
+      (isToday  ? ' today'       : '') +
+      (hasExp   ? ' has-expense' : '') +
+      '" data-date="' + dateKey + '" onclick="showDayPopup(this, event)">' +
+      '<span class="cal-day-num">' + d + '</span>' +
+      amtHtml +
+      '</div>';
+  }
+
+  document.getElementById('calDays').innerHTML = html;
+  var todayStr = now.toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  document.getElementById('calTodayLabel').textContent = 'Today: ' + todayStr;
+}
+
+function showDayPopup(el, e) {
+  e.stopPropagation();
+  var dateKey = el.getAttribute('data-date');
+  var txList  = calExpenseMap[dateKey] || [];
+  var popup   = document.getElementById('calDayPopup');
+
+  // Format header date
+  var parts = dateKey.split('-');
+  var d     = new Date(parts[0], parts[1]-1, parts[2]);
+  var label = d.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'long', year:'numeric' });
+  document.getElementById('calPopupTitle').textContent = label;
+
+  var body = document.getElementById('calPopupBody');
+  if (txList.length === 0) {
+    body.innerHTML = '<div class="popup-empty">No expenses on this day.</div>';
+    document.getElementById('calPopupTotal').style.display = 'none';
+  } else {
+    body.innerHTML = txList.map(function(t) {
+      return '<div class="popup-item"><span class="pi-desc">' + t.description + '</span><span class="pi-amt">₹' + t.amount.toFixed(2) + '</span></div>';
+    }).join('');
+    var total = txList.reduce(function(s,t) { return s + t.amount; }, 0);
+    document.getElementById('calPopupTotalAmt').textContent = '₹' + total.toFixed(2);
+    document.getElementById('calPopupTotal').style.display = 'flex';
+  }
+
+  // Position popup near the clicked day cell
+  var rect = el.getBoundingClientRect();
+  popup.style.display = 'block';
+  var pw = popup.offsetWidth || 280;
+  var left = rect.left - pw - 8;
+  if (left < 8) left = rect.right + 8;
+  popup.style.left = left + 'px';
+  popup.style.top  = Math.max(8, rect.top - 40) + 'px';
+}
+
+function closeDayPopup() {
+  document.getElementById('calDayPopup').style.display = 'none';
+}
+
+
+// ── Calculator ──
+var c2State = { current: '0', prev: '', operator: null, newNum: true };
+function toggleCalc2() {
+  var p = document.getElementById('calcPanel2');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+}
+function c2UpdateDisplay() {
+  document.getElementById('calcResult2').textContent = c2State.current;
+  var opSym = { '+':'+', '-':'-', '*':'x', '/':'/' };
+  document.getElementById('calcExpr2').textContent = (c2State.prev && c2State.operator) ? c2State.prev + ' ' + (opSym[c2State.operator] || c2State.operator) : '';
+}
+function c2Num(n) {
+  if (c2State.newNum) { c2State.current = n; c2State.newNum = false; }
+  else { c2State.current = c2State.current === '0' ? n : c2State.current + n; }
+  c2UpdateDisplay();
+}
+function c2Dot() {
+  if (c2State.newNum) { c2State.current = '0.'; c2State.newNum = false; }
+  else if (!c2State.current.includes('.')) c2State.current += '.';
+  c2UpdateDisplay();
+}
+function c2Op(op) { c2State.prev = c2State.current; c2State.operator = op; c2State.newNum = true; c2UpdateDisplay(); }
+function c2Equals() {
+  if (!c2State.operator || !c2State.prev) return;
+  var a = parseFloat(c2State.prev), b = parseFloat(c2State.current), res;
+  if (c2State.operator === '+') res = a + b;
+  else if (c2State.operator === '-') res = a - b;
+  else if (c2State.operator === '*') res = a * b;
+  else if (c2State.operator === '/') res = b !== 0 ? a / b : 0;
+  c2State.current = String(parseFloat(Number(res).toFixed(10)));
+  c2State.prev = ''; c2State.operator = null; c2State.newNum = true;
+  c2UpdateDisplay();
+}
+function c2Clear() { c2State = { current: '0', prev: '', operator: null, newNum: true }; c2UpdateDisplay(); }
+function c2Sign() { c2State.current = String(parseFloat(c2State.current) * -1); c2UpdateDisplay(); }
+function c2Percent() { c2State.current = String(parseFloat(c2State.current) / 100); c2UpdateDisplay(); }
+
+// ── Transaction Modal ──
+$(document).ready(function () {
+  $('.view-transaction').on('click', function () {
+    var transactionId = $(this).data('id');
+    $.ajax({
+      url: '/transactions/view/' + transactionId, method: 'GET',
+      success: function (data) {
+        $('#transactionId').text(data.id);
+        $('#transactionDescription').text(data.description);
+        $('#transactionAmount').text(data.amount);
+        $('#transactionDate').text(data.date);
+        $('#transactionType').html('<span class="badge ' + (data.transactionType === 'EXPENSE' ? 'bg-danger' : 'bg-success') + '">' + data.transactionType + '</span>');
+        $('#transactionModal').modal('show');
+      },
+      error: function () { console.error('Error fetching transaction details'); }
+    });
+  });
+});
+
+// Close widgets when clicking outside
+document.addEventListener('click', function(e) {
+  var calWidget = document.getElementById('calendarWidget');
+  var calcWidget = document.getElementById('calcWidget2');
+  var dayPopup  = document.getElementById('calDayPopup');
+  if (!calWidget.contains(e.target) && !dayPopup.contains(e.target)) {
+    document.getElementById('calendarPanel').style.display = 'none';
+    dayPopup.style.display = 'none';
+  }
+  if (!calcWidget.contains(e.target)) document.getElementById('calcPanel2').style.display = 'none';
+});
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js" crossorigin="anonymous"></script>
+<script src="js/datatables-simple-demo.js"></script>
+</body>
+</html>

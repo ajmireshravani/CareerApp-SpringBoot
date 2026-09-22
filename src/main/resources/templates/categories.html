@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layouts/master :: headelement}"></head>
+
+<body class="sb-nav-fixed">
+<nav th:replace="~{layouts/master :: navelement}"></nav>
+
+<style>
+/* ── Page header ── */
+.page-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+}
+.page-header h2 {
+  font-size: 1.5rem; font-weight: 800; color: #1e293b;
+  display: flex; align-items: center; gap: 10px;
+}
+.btn-add-cat {
+  display: flex; align-items: center; gap: 8px;
+  padding: 11px 22px; border-radius: 10px;
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  color: #f5a623; font-size: 0.88rem; font-weight: 700;
+  text-decoration: none; border: none; cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.btn-add-cat:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(15,23,42,0.2); color: #f5a623; }
+
+/* ── Search bar ── */
+.search-row {
+  display: flex; gap: 10px; align-items: center; margin-bottom: 28px; flex-wrap: wrap;
+}
+.search-input {
+  flex: 1; max-width: 340px;
+  padding: 11px 16px; border-radius: 10px;
+  border: 2px solid #e2e8f0; outline: none;
+  font-size: 0.88rem; color: #1e293b;
+  transition: border-color 0.2s;
+}
+.search-input:focus { border-color: #7c3aed; }
+.btn-filter {
+  padding: 11px 20px; border-radius: 10px;
+  background: #7c3aed; color: #fff;
+  font-size: 0.88rem; font-weight: 600;
+  border: none; cursor: pointer; transition: background 0.18s;
+}
+.btn-filter:hover { background: #6d28d9; }
+.btn-reset {
+  padding: 11px 16px; border-radius: 10px;
+  background: #f1f5f9; color: #64748b;
+  font-size: 0.88rem; font-weight: 600;
+  text-decoration: none; border: none; cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-reset:hover { background: #e2e8f0; }
+
+/* ── Category cards grid ── */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+.cat-card {
+  background: #fff; border-radius: 16px;
+  padding: 22px 18px 18px;
+  border: 2px solid transparent;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  display: flex; flex-direction: column; align-items: center;
+  text-align: center; gap: 8px;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  position: relative;
+}
+.cat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.1);
+}
+.cat-emoji { font-size: 2.2rem; line-height: 1; margin-bottom: 4px; }
+.cat-name {
+  font-size: 0.88rem; font-weight: 700; color: #1e293b;
+  word-break: break-word; line-height: 1.3;
+}
+.cat-actions-row {
+  display: flex; gap: 6px; margin-top: 10px;
+}
+.btn-cat-edit {
+  padding: 5px 14px; border-radius: 8px;
+  background: #fef3c7; color: #92400e;
+  font-size: 0.75rem; font-weight: 600;
+  text-decoration: none; border: none; cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-cat-edit:hover { background: #fde68a; color: #92400e; }
+.btn-cat-del {
+  padding: 5px 12px; border-radius: 8px;
+  background: #fee2e2; color: #991b1b;
+  font-size: 0.75rem; font-weight: 600;
+  text-decoration: none; border: none; cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-cat-del:hover { background: #fecaca; color: #991b1b; }
+
+/* ── Empty state ── */
+.empty-state {
+  text-align: center; padding: 60px 24px; color: #94a3b8;
+}
+.empty-state .empty-icon { font-size: 3.5rem; margin-bottom: 16px; }
+.empty-state h3 { font-size: 1.1rem; font-weight: 700; color: #475569; margin-bottom: 8px; }
+.empty-state p { font-size: 0.88rem; }
+
+/* ── Pagination ── */
+.pagination .page-link { border-radius: 8px !important; margin: 0 2px; }
+.pagination .page-item.active .page-link { background: #7c3aed; border-color: #7c3aed; }
+</style>
+
+<!-- Category emoji map (assign by name match) -->
+<script>
+var EMOJI_MAP = {
+  'food':['🍽️','Food'], 'dining':['🍽️','Food'], 'groceries':['🛒','Groceries'],
+  'shopping':['🛍️','Shopping'], 'transport':['🚗','Transport'], 'travel':['✈️','Travel'],
+  'home':['🏠','Home'], 'rent':['🏠','Home'], 'beauty':['💄','Beauty'],
+  'entertainment':['🎬','Entertainment'], 'health':['🍎','Health'], 'medical':['💊','Medical'],
+  'education':['📚','Education'], 'pet':['🐾','Pet'], 'salary':['💰','Salary'],
+  'investments':['📈','Investments'], 'utilities':['💡','Utilities'],
+  'gym':['🏋️','Gym'], 'subscription':['📱','Subscription'],
+  'default': '🏷️'
+};
+function getEmoji(name) {
+  var lower = (name || '').toLowerCase();
+  for (var key in EMOJI_MAP) {
+    if (lower.includes(key)) return EMOJI_MAP[key][0];
+  }
+  return EMOJI_MAP['default'];
+}
+var COLORS = [
+  {border:'#fbbf24',bg:'#fffbeb'}, {border:'#60a5fa',bg:'#eff6ff'},
+  {border:'#f87171',bg:'#fef2f2'}, {border:'#34d399',bg:'#ecfdf5'},
+  {border:'#a78bfa',bg:'#f5f3ff'}, {border:'#fb923c',bg:'#fff7ed'},
+  {border:'#38bdf8',bg:'#f0f9ff'}, {border:'#e879f9',bg:'#fdf4ff'},
+  {border:'#4ade80',bg:'#f0fdf4'}, {border:'#facc15',bg:'#fefce8'},
+  {border:'#f472b6',bg:'#fdf2f8'}, {border:'#2dd4bf',bg:'#f0fdfa'}
+];
+</script>
+
+<div id="layoutSidenav">
+  <div th:replace="~{layouts/master :: sidebarelement}"></div>
+  <div id="layoutSidenav_content">
+    <main>
+      <div class="container-fluid px-4">
+
+        <ol class="breadcrumb mt-4 mb-3">
+          <li class="breadcrumb-item"><a th:href="@{/dashboard}">Dashboard</a></li>
+          <li class="breadcrumb-item active">Categories</li>
+        </ol>
+
+        <!-- Alerts -->
+        <div th:if="${errorMessage}" class="alert alert-danger rounded-3 mb-3" th:text="${errorMessage}"></div>
+        <div th:if="${successMessage}" class="alert alert-success rounded-3 mb-3" th:text="${successMessage}"></div>
+
+        <!-- Page header -->
+        <div class="page-header">
+          <h2>🏷️ Categories</h2>
+          <a th:href="@{/categories/add}" class="btn-add-cat">＋ Add Category</a>
+        </div>
+
+        <!-- Search -->
+        <form th:action="@{/categories}" method="get">
+          <div class="search-row">
+            <input type="text" class="search-input" name="name" th:value="${name}" placeholder="Search categories...">
+            <button type="submit" class="btn-filter">Search</button>
+            <a th:href="@{/categories}" class="btn-reset">Reset</a>
+          </div>
+        </form>
+
+        <!-- Category Cards Grid -->
+        <div th:if="${!#lists.isEmpty(categories.content)}">
+          <div class="cat-grid" id="catGrid">
+            <div th:each="category, iterStat : ${categories.content}"
+                 class="cat-card"
+                 th:id="'cat-' + ${category.id}"
+                 th:attr="data-name=${category.name}, data-idx=${iterStat.index}">
+              <div class="cat-emoji" th:id="'emoji-' + ${category.id}">🏷️</div>
+              <div class="cat-name" th:text="${category.name}">Category</div>
+              <div class="cat-actions-row">
+                <a th:href="@{'/categories/edit/' + ${category.id}}" class="btn-cat-edit">✏️ Edit</a>
+                <a th:href="@{'/categories/delete/' + ${category.id}}"
+                   class="btn-cat-del"
+                   onclick="return confirm('Delete this category?')">🗑️ Delete</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div th:if="${#lists.isEmpty(categories.content)}" class="empty-state">
+          <div class="empty-icon">🏷️</div>
+          <h3>No categories yet</h3>
+          <p>Click "Add Category" to create your first one.</p>
+        </div>
+
+        <!-- Pagination -->
+        <nav aria-label="Page navigation" th:if="${categories.totalPages > 1}">
+          <ul class="pagination">
+            <li class="page-item" th:classappend="${categories.first} ? 'disabled'">
+              <a class="page-link" th:href="@{'/categories?page=' + (${categories.number - 1}) + '&size=' + ${categories.size}}">&laquo;</a>
+            </li>
+            <li class="page-item" th:each="i : ${#numbers.sequence(0, categories.totalPages - 1)}"
+                th:classappend="${i == categories.number} ? 'active'">
+              <a class="page-link" th:href="@{'/categories?page=' + ${i} + '&size=' + ${categories.size}}" th:text="${i + 1}">1</a>
+            </li>
+            <li class="page-item" th:classappend="${categories.last} ? 'disabled'">
+              <a class="page-link" th:href="@{'/categories?page=' + (${categories.number + 1}) + '&size=' + ${categories.size}}">&raquo;</a>
+            </li>
+          </ul>
+        </nav>
+
+      </div>
+    </main>
+    <footer th:replace="~{layouts/master :: footerelement}"></footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+<script>
+  // Apply emoji + color to each card after load
+  document.querySelectorAll('.cat-card').forEach(function(card, idx) {
+    var name = card.getAttribute('data-name') || '';
+    var color = COLORS[idx % COLORS.length];
+    card.style.borderColor = color.border;
+    card.style.background  = color.bg;
+    var emojiEl = card.querySelector('.cat-emoji');
+    if (emojiEl) emojiEl.textContent = getEmoji(name);
+  });
+</script>
+</body>
+</html>
